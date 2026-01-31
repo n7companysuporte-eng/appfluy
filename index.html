@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Fluy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root {
+  --verde: #1DB954;
+  --amarelo: #FFD84D;
+  --bg: #f6f7f8;
+  --card: #ffffff;
+  --text: #222;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: var(--bg);
+}
+
+.hidden { display: none; }
+
+header {
+  background: linear-gradient(135deg, var(--verde), var(--amarelo));
+  padding: 20px;
+  color: #000;
+  text-align: center;
+  font-size: 28px;
+  font-weight: bold;
+}
+
+.container {
+  padding: 15px;
+}
+
+.card {
+  background: var(--card);
+  padding: 15px;
+  border-radius: 12px;
+  margin-bottom: 15px;
+}
+
+button {
+  width: 100%;
+  padding: 12px;
+  border: none;
+  border-radius: 8px;
+  background: var(--verde);
+  color: white;
+  font-size: 16px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+input, select {
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+}
+
+.list-item {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.badge {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--amarelo);
+}
+
+.logout {
+  background: #e53935;
+}
+</style>
+</head>
+
+<body>
+
+<header>⚡ FLUY</header>
+
+<!-- LOGIN -->
+<div id="login" class="container">
+  <div class="card">
+    <h3>Entrar</h3>
+    <input id="loginUser" placeholder="Usuário">
+    <input id="loginPass" type="password" placeholder="Senha">
+    <button onclick="login()">Entrar</button>
+    <button onclick="showRegister()">Criar conta</button>
+  </div>
+</div>
+
+<!-- REGISTER -->
+<div id="register" class="container hidden">
+  <div class="card">
+    <h3>Criar conta</h3>
+    <input id="regUser" placeholder="Usuário">
+    <input id="regPass" type="password" placeholder="Senha">
+    <button onclick="register()">Cadastrar</button>
+    <button onclick="showLogin()">Voltar</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="container hidden">
+
+  <div class="card">
+    <strong>Mês de análise</strong>
+    <input type="month" id="month" onchange="render()">
+  </div>
+
+  <div class="card">
+    <strong>Saldo: R$ <span id="saldo">0</span></strong>
+  </div>
+
+  <div class="card">
+    <strong>Limite de gastos</strong>
+    <input id="limite" type="number" placeholder="Ex: 2000" onchange="saveLimit()">
+    <p>Uso: <span id="uso">0%</span></p>
+  </div>
+
+  <div class="card">
+    <h4>Adicionar Receita</h4>
+    <input id="rValor" type="number" placeholder="Valor">
+    <select id="rCat">
+      <option>Salário</option>
+      <option>Renda Extra</option>
+    </select>
+    <button onclick="add('receita')">Adicionar</button>
+  </div>
+
+  <div class="card">
+    <h4>Adicionar Despesa</h4>
+    <input id="dValor" type="number" placeholder="Valor">
+    <select id="dCat">
+      <option>Moradia</option>
+      <option>Alimentação</option>
+      <option>Transporte</option>
+      <option>Lazer</option>
+      <option>Outros</option>
+    </select>
+    <button onclick="add('despesa')">Adicionar</button>
+  </div>
+
+  <div class="card">
+    <h4>Lançamentos</h4>
+    <div id="lista"></div>
+  </div>
+
+  <div class="card">
+    <h4>Gastos por categoria</h4>
+    <div id="cats"></div>
+  </div>
+
+  <button class="logout" onclick="logout()">Sair</button>
+
+</div>
+
+<script>
+let user = null;
+
+function showRegister() {
+  login.classList.add('hidden');
+  register.classList.remove('hidden');
+}
+
+function showLogin() {
+  register.classList.add('hidden');
+  login.classList.remove('hidden');
+}
+
+function register() {
+  const u = regUser.value;
+  const p = regPass.value;
+  if (!u || !p) return alert('Preencha tudo');
+  localStorage.setItem('user_' + u, JSON.stringify({ pass: p, data: [] , limite:0}));
+  alert('Conta criada');
+  showLogin();
+}
+
+function login() {
+  const u = loginUser.value;
+  const p = loginPass.value;
+  const data = JSON.parse(localStorage.getItem('user_' + u));
+  if (!data || data.pass !== p) return alert('Login inválido');
+  user = u;
+  login.classList.add('hidden');
+  app.classList.remove('hidden');
+  month.value = new Date().toISOString().slice(0,7);
+  render();
+}
+
+function logout() {
+  user = null;
+  app.classList.add('hidden');
+  login.classList.remove('hidden');
+}
+
+function add(tipo) {
+  const valor = tipo === 'receita' ? rValor.value : dValor.value;
+  const cat = tipo === 'receita' ? rCat.value : dCat.value;
+  if (!valor) return;
+  const data = JSON.parse(localStorage.getItem('user_' + user));
+  data.data.push({ tipo, valor: +valor, cat, mes: month.value });
+  localStorage.setItem('user_' + user, JSON.stringify(data));
+  render();
+}
+
+function saveLimit() {
+  const data = JSON.parse(localStorage.getItem('user_' + user));
+  data.limite = +limite.value;
+  localStorage.setItem('user_' + user, JSON.stringify(data));
+  render();
+}
+
+function render() {
+  const data = JSON.parse(localStorage.getItem('user_' + user));
+  const mes = month.value;
+  let saldo = 0;
+  let gastos = 0;
+  let cats = {};
+  lista.innerHTML = '';
+  catsDiv = '';
+
+  data.data.filter(i => i.mes === mes).forEach((i, idx) => {
+    saldo += i.tipo === 'receita' ? i.valor : -i.valor;
+    if (i.tipo === 'despesa') {
+      gastos += i.valor;
+      cats[i.cat] = (cats[i.cat] || 0) + i.valor;
+    }
+    lista.innerHTML += `<div class="list-item">${i.cat} - R$${i.valor}</div>`;
+  });
+
+  saldo.innerText = saldo.toFixed(2);
+
+  Object.keys(cats).forEach(c => {
+    catsDiv += `<div class="list-item">${c}<span class="badge">R$ ${cats[c]}</span></div>`;
+  });
+
+  cats.innerHTML = catsDiv;
+
+  limite.value = data.limite || '';
+  uso.innerText = data.limite ? Math.min(100, (gastos / data.limite * 100).toFixed(0)) + '%' : '0%';
+}
+</script>
+
+</body>
+</html>
